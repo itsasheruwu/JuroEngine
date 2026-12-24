@@ -11,7 +11,7 @@ A Swift library for editing music metadata on macOS. Change a title, replace the
 Add the package in Xcode with `https://github.com/itsasheruwu/JuroEngine.git` or add this dependency to `Package.swift` and link the `JuroEngine` product.
 
 ```swift
-.package(url: "https://github.com/itsasheruwu/JuroEngine.git", from: "0.1.0")
+.package(url: "https://github.com/itsasheruwu/JuroEngine.git", from: "0.1.1")
 ```
 
 Start from the current metadata to keep fields you don't intend to change.
@@ -41,7 +41,7 @@ Choose a **new file with the same extension**. The library refuses to overwrite 
 | Files | Metadata | Preservation strategy |
 | --- | --- | --- |
 | M4A, M4B, MP4 | iTunes atoms, freeform fields, cover images, tempo, rating | Keep media offsets stable and retain track and chapter boxes |
-| MP3, ADTS AAC | ID3v2.3 and v2.4, APIC, comments, lyrics | Replace the tag prefix and copy encoded frames |
+| MP3, ADTS AAC | ID3v2.2, v2.3 and v2.4, PIC/APIC, comments, lyrics | Replace the tag prefix and copy encoded frames |
 | WAV, AIFF, AIF | RIFF INFO, AIFF text chunks and embedded ID3 | Retain audio and unrelated chunks |
 | FLAC | Vorbis comments and picture blocks | Keep stream info, seek tables and encoded frames |
 | OGG, OGA | Single-stream Vorbis and Opus comments | Rebuild comment pages, sequence numbers and checksums |
@@ -50,9 +50,9 @@ Choose a **new file with the same extension**. The library refuses to overwrite 
 ## Boundaries
 
 - This is a metadata editor. It does not play, convert, decode or repair audio. Technical details and duration are available only for some formats.
-- `TagEdit()` starts empty. Missing or empty editable fields are removed. Each key holds one string. Repeated values, complex ID3 flags, fragmented MP4 and chained Ogg streams have limited or no support.
+- `TagEdit()` starts empty. Missing or empty editable fields are removed. Each key holds one string. Repeated values, complex ID3 flags and chained Ogg streams have limited or no support.
 - Use JPEG or PNG for artwork. Container support for picture types varies. Some players ignore ID3 tags in raw AAC or WAV.
-- Front-loaded MP4 metadata may move to the end, leaving padding. Large metadata edits and Ogg files can require substantial memory.
+- In ordinary MP4 files, front-loaded metadata may move to the end, leaving padding. Fragmented files keep the original movie box size. Writes fail safely if the new metadata cannot fit within the available space. Large metadata edits and Ogg files can require substantial memory.
 - Test on copies. The checks verify the planned bytes and tag round trip, not playback, every file variant or compatibility with every player.
 
 ## Development

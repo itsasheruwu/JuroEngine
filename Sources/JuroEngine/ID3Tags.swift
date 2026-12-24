@@ -1,5 +1,16 @@
 import Foundation
 
+// Keep ID3v2.2 files in their original dialect, including unrecognized frames.
+private let legacyFrames = [
+  "TT2": "TIT2", "TP1": "TPE1", "TP2": "TPE2", "TAL": "TALB", "TYE": "TDRC",
+  "TCO": "TCON", "TRK": "TRCK", "TPA": "TPOS", "TCM": "TCOM", "TPB": "TPUB",
+  "TT1": "TIT1", "TCR": "TCOP", "TBP": "TBPM", "COM": "COMM", "ULT": "USLT",
+  "TOA": "TOPE", "TXT": "TEXT", "TOL": "TOLY", "TOT": "TOAL", "TP3": "TPE3",
+  "TP4": "TPE4", "TEN": "TENC", "TSS": "TSSE", "TRC": "TSRC", "TKE": "TKEY",
+  "TLA": "TLAN", "TT3": "TIT3", "TST": "TSOT", "TSA": "TSOA", "TSP": "TSOP",
+  "TSC": "TSOC", "TS2": "TSO2", "TCP": "TCMP", "TXX": "TXXX", "PIC": "APIC",
+]
+
 private let frames: [String: TagField] = [
   "TIT2": .title, "TPE1": .artist, "TPE2": .albumArtist, "TALB": .album, "TDRC": .year,
   "TCON": .genre,
@@ -81,7 +92,7 @@ extension JuroMedia {
       version = try cursor.number(1)
       _ = try cursor.take(1)
       let flags = try cursor.number(1)
-      try requireMedia((version == 3 || version == 4) && flags == 0)
+      try requireMedia((2...4).contains(version) && flags == 0)
       let size = try cursor.syncNumber()
       var c = MediaCursor(try cursor.take(size))
       while c.remaining > 0 {
@@ -90,9 +101,10 @@ extension JuroMedia {
           try requireMedia(c.bytes[start...].allSatisfy { $0 == 0 })
           break
         }
-        let name = try c.code()
-        let length = try version == 4 ? c.syncNumber() : c.number(4)
-        let frameFlags = try c.number(2)
+        let code = try c.code(version == 2 ? 3 : 4)
+        let name = version == 2 ? legacyFrames[code] ?? code : code
+        let length = try version == 4 ? c.syncNumber() : c.number(version == 2 ? 3 : 4)
+        let frameFlags = try version == 2 ? 0 : c.number(2)
         var body = MediaCursor(try c.take(length))
         let field = name == "TYER" ? .year : frames[name]
         guard field != nil || name == "TXXX" || name == "APIC" else {
@@ -102,7 +114,7 @@ extension JuroMedia {
         try requireMedia(frameFlags == 0)
         let encoding = try body.number(1)
         if name == "APIC" {
-          _ = try body.string(0, terminated: true)
+          if version == 2 { _ = try body.take(3) } else { _ = try body.string(0, terminated: true) }
           let kind = try body.number(1)
           _ = try body.string(encoding, terminated: true)
           tags.image(try body.rest(), kind)
@@ -131,6 +143,16 @@ extension JuroMedia {
         ? textBytes(s) : Data([255, 254]) + (s.data(using: .utf16LittleEndian) ?? Data())
     }
     func frame(_ name: String, _ data: Data) throws {
+      if version == 2 {
+        guard let id = legacyFrames.first(where: { $0.value == name })?.key, data.count < 1 << 24
+        else {
+          throw mediaFailure
+        }
+        encoded.append(textBytes(id))
+        encoded.append(integerBytes(data.count, 3))
+        encoded.append(data)
+        return
+      }
       encoded.append(textBytes(name))
       encoded.append(try version == 4 ? syncSize(data.count) : integerBytes(data.count, 4))
       encoded.append(Data([0, 0]))
@@ -148,7 +170,9 @@ extension JuroMedia {
       {
         value += "/" + total
       }
-      if var name = frames.first(where: { $0.value == field })?.key {
+      if var name = frames.first(where: { $0.value == field })?.key,
+        version != 2 || legacyFrames.values.contains(name)
+      {
         if version == 3 && name == "TDRC" { name = "TYER" }
         let prefix = (name == "COMM" || name == "USLT") ? textBytes("eng") + zero : Data()
         try frame(name, marker + prefix + string(value))
@@ -159,7 +183,11 @@ extension JuroMedia {
     for (key, value) in r.customTags where !value.isEmpty { try custom(key, value) }
     for (i, image) in r.artworks.enumerated() {
       var body = Data([0])
-      body.append(textBytes(image.first == 137 ? "image/png\0" : "image/jpeg\0"))
+      if version == 2 {
+        body.append(textBytes(image.first == 137 ? "PNG" : "JPG"))
+      } else {
+        body.append(textBytes(image.first == 137 ? "image/png\0" : "image/jpeg\0"))
+      }
       body.append(UInt8(r.artKind(i)))
       body.append(0)
       body.append(image)

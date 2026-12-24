@@ -50,16 +50,22 @@ extension JuroMedia {
     guard let moov = top.first(where: { $0.name == "moov" }),
       top.filter({ $0.name == "moov" }).count == 1,
       top.contains(where: { $0.name == "mdat" && !$0.body.isEmpty }),
-      !top.contains(where: { ["moof", "mfra", "sidx"].contains($0.name) })
+      !top.contains(where: { $0.name == "pssh" })
     else { throw mediaFailure }
     let children = try boxes(moov.body)
-    try requireMedia(
-      children.contains { $0.name == "trak" } && !children.contains { $0.name == "mvex" })
+    try requireMedia(children.contains { $0.name == "trak" })
+    let fragmented =
+      children.contains { $0.name == "mvex" }
+      || top.contains { ["moof", "mfra", "sidx"].contains($0.name) }
+    if fragmented {
+      try requireMedia(!children.contains { $0.name == "pssh" })
+    }
     var movie = Data()
     var user = Data()
     var list = Data()
     var found = false
     for child in children {
+      if fragmented && child.name == "free" { continue }
       guard child.name == "udta" else {
         movie.append(child.raw)
         continue
@@ -93,6 +99,21 @@ extension JuroMedia {
     user.append(try box("meta", integerBytes(0, 4) + header + box("ilst", list)))
     movie.append(try box("udta", user))
     let replacement = try box("moov", movie)
+    if fragmented {
+      // Fragment indexes may contain absolute offsets. Reuse existing padding
+      // only. Never relocate the initialization segment or any media fragment.
+      let spare = moov.raw.count - replacement.count
+      guard spare == 0 || spare >= 8 else {
+        throw JuroError.writeFailed(
+          "This fragmented file has too little space for the new tags. The original was left untouched."
+        )
+      }
+      if spare > 0 { movie.append(try box("free", Data(repeating: 0, count: spare - 8))) }
+      let fixed = try box("moov", movie)
+      try requireMedia(fixed.count == moov.raw.count)
+      output = top.map { $0.name == "moov" ? fixed : $0.raw }
+      return
+    }
     // Moving a front-loaded moov to EOF avoids changing any media offset.
     // Retire the old atom as zero-filled padding, never leave old tags inside it.
     for item in top {
@@ -122,7 +143,9 @@ extension JuroMedia {
 
   private mutating func readItem(_ atom: Box, keys: [String]) throws -> Bool {
     let name = atom.name
-    if keys.isEmpty && movieFields[name] == nil && widths[name] == nil
+    // A numeric mdta index and native atoms (e.g. rtng) can coexist.
+    let indexed = !keys.isEmpty && atom.raw[atom.raw.startIndex + 4] == 0
+    if !indexed && movieFields[name] == nil && widths[name] == nil
       && !appleStrings.contains(name) && !["trkn", "disk", "covr", "----"].contains(name)
     {
       return false
@@ -135,7 +158,7 @@ extension JuroMedia {
       var c = MediaCursor(part.body)
       let kind = try c.number(4)
       _ = try c.take(4)
-      if !keys.isEmpty {
+      if indexed {
         var index = MediaCursor(atom.raw.dropFirst(4))
         let n = try index.number(4)
         guard keys.indices.contains(n - 1), let value = String(data: try c.rest(), encoding: .utf8)

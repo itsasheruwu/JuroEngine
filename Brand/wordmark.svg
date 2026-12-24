@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="380" viewBox="0 0 1280 380" role="img" aria-labelledby="title desc">
+  <title id="title">Juro Engine</title>
+  <desc id="desc">A violet record with a J cut into its label. Native audio metadata for Swift.</desc>
+  <defs>
+    <linearGradient id="back" x1="0" x2="1" y1=".5" y2=".2">
+      <stop stop-color="#101014"/><stop offset=".55" stop-color="#17131f"/><stop offset="1" stop-color="#553c96"/>
+    </linearGradient>
+    <linearGradient id="shine" x1=".2" x2=".8" y1=".1" y2=".9">
+      <stop stop-color="#221e35"/><stop offset=".24" stop-color="#08070b"/>
+      <stop offset=".46" stop-color="#3a3157"/><stop offset=".52" stop-color="#554480"/>
+      <stop offset=".67" stop-color="#14121a"/><stop offset="1" stop-color="#090812"/>
+    </linearGradient>
+    <linearGradient id="label" x1=".25" x2=".8" y1="0" y2="1">
+      <stop stop-color="#d6c4ff"/><stop offset=".4" stop-color="#ad8bff"/><stop offset="1" stop-color="#7650ee"/>
+    </linearGradient>
+    <g id="grooves" fill="none" stroke="#cec2ff" stroke-opacity=".28">
+      <circle r="140"/><circle r="147"/><circle r="154"/><circle r="161"/><circle r="168"/>
+      <circle r="175"/><circle r="182"/><circle r="189"/><circle r="196"/><circle r="203"/>
+    </g>
+  </defs>
+  <rect width="1280" height="380" rx="24" fill="url(#back)"/>
+  <g transform="translate(1048 169) rotate(-18)">
+    <circle r="306" fill="url(#shine)" stroke="#9a87dc" stroke-width="2"/>
+    <use href="#grooves"/><use href="#grooves" transform="scale(1.039)"/>
+    <use href="#grooves" transform="scale(1.45)"/><use href="#grooves" transform="scale(1.486)"/>
+    <circle r="123" fill="url(#label)"/>
+    <circle r="112" fill="none" stroke="#322060" stroke-width="1.5"/>
+    <circle r="8" fill="#120e21"/>
+    <g fill="none" stroke="#170f29" stroke-width="13">
+      <path d="M-45 -56 H51 V16 A51 51 0 0 1 -51 16"/>
+      <path d="M-45 -31 H26 V16 A26 26 0 0 1 -26 16"/>
+    </g>
+  </g>
+  <g font-family="Helvetica Neue,Helvetica,Arial,sans-serif">
+    <text x="68" y="93" font-family="Menlo,monospace" font-size="18" letter-spacing="3" fill="#c2a8ff">SWIFT  /  METADATA</text>
+    <text x="60" y="223" font-size="115" font-weight="700" letter-spacing="-6" fill="#fbfaff">Juro Engine</text>
+    <text x="68" y="295" font-size="33" letter-spacing="-.6" fill="#d7d3e3">Edit the tags. Keep the audio intact.</text>
+  </g>
+</svg>
